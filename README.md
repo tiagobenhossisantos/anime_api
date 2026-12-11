@@ -1,1 +1,1 @@
-# nintendo_api
+# anime_api
