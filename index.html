@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <title>Batalha de Popularidade - Animes</title>
+  <style>
+    body { font-family: 'Segoe UI', sans-serif; background: #0b1622; color: #edf1f5; text-align: center; padding: 25px; }
+    h1 { color: #3db4f2; margin-bottom: 5px; }
+    .placar { font-size: 18px; margin-bottom: 25px; color: #9fadbd; }
+    .placar strong { color: #3db4f2; font-size: 22px; }
+    .arena { display: flex; justify-content: center; align-items: center; gap: 25px; flex-wrap: wrap; }
+    .card { background: #151f2e; border: 2px solid #2b3a4f; border-radius: 14px; width: 240px; padding: 20px; cursor: pointer; transition: 0.2s; }
+    .card:hover { transform: translateY(-6px); border-color: #3db4f2; }
+    .card img { width: 170px; height: 230px; object-fit: cover; border-radius: 10px; }
+    .vs { font-size: 26px; font-weight: bold; color: #e85d75; }
+    .fãs { margin-top: 10px; font-weight: bold; color: #4cca51; font-size: 16px; min-height: 24px; }
+    #mensagem { margin-top: 25px; font-size: 20px; font-weight: bold; min-height: 30px; }
+  </style>
+</head>
+<body>
+  <h1>Quem tem mais fãs?</h1>
+  <div class="placar">Sequência de acertos: <strong id="pontos">0</strong></div>
+
+  <div class="arena" id="arena">
+    <p>Carregando personagens de anime...</p>
+  </div>
+
+  <div id="mensagem"></div>
+
+  <script>
+    let listaPersonagens = [];
+    let p1 = null;
+    let p2 = null;
+    let pontos = 0;
+    let travado = false;
+
+    async function carregarAnimes() {
+      const query = `
+        query {
+          Page(page: 1, perPage: 50) {
+            characters(sort: FAVOURITES_DESC) {
+              id
+              name { full }
+              favourites
+              image { large }
+              media(perPage: 1) {
+                nodes { title { romaji } }
+              }
+            }
+          }
+        }
+      `;
+
+      // CHAMADA DA API AQUI (AniList GraphQL):
+      const resposta = await fetch('https://graphql.anilist.co', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ query })
+      });
+
+      const json = await resposta.json();
+      listaPersonagens = json.data.Page.characters;
+      novaRodada();
+    }
+
+    function novaRodada() {
+      travado = false;
+      document.getElementById('mensagem').innerText = "Clique no personagem que você acha mais popular!";
+
+      const idx1 = Math.floor(Math.random() * listaPersonagens.length);
+      let idx2 = Math.floor(Math.random() * listaPersonagens.length);
+      while (idx1 === idx2) {
+        idx2 = Math.floor(Math.random() * listaPersonagens.length);
+      }
+
+      p1 = listaPersonagens[idx1];
+      p2 = listaPersonagens[idx2];
+
+      const anime1 = p1.media.nodes[0]?.title.romaji || "Anime";
+      const anime2 = p2.media.nodes[0]?.title.romaji || "Anime";
+
+      document.getElementById('arena').innerHTML = `
+        <div class="card" onclick="escolher(1)">
+          <img src="${p1.image.large}" alt="${p1.name.full}">
+          <h3>${p1.name.full}</h3>
+          <small style="color:#9fadbd;">${anime1}</small>
+          <div class="fãs" id="fas1">??? fãs</div>
+        </div>
+
+        <div class="vs">VS</div>
+
+        <div class="card" onclick="escolher(2)">
+          <img src="${p2.image.large}" alt="${p2.name.full}">
+          <h3>${p2.name.full}</h3>
+          <small style="color:#9fadbd;">${anime2}</small>
+          <div class="fãs" id="fas2">??? fãs</div>
+        </div>
+      `;
+    }
+
+    function escolher(opcao) {
+      if (travado) return;
+      travado = true;
+
+      document.getElementById('fas1').innerText = `${p1.favourites.toLocaleString()} fãs`;
+      document.getElementById('fas2').innerText = `${p2.favourites.toLocaleString()} fãs`;
+
+      const ganhou = (opcao === 1 && p1.favourites >= p2.favourites) ||
+                     (opcao === 2 && p2.favourites >= p1.favourites);
+
+      const msg = document.getElementById('mensagem');
+      if (ganhou) {
+        pontos++;
+        msg.innerText = "Acertou! Próxima rodada...";
+        msg.style.color = "#4cca51";
+      } else {
+        pontos = 0;
+        msg.innerText = "Errou! Sua sequência zerou.";
+        msg.style.color = "#e85d75";
+      }
+
+      document.getElementById('pontos').innerText = pontos;
+      setTimeout(novaRodada, 2000);
+    }
+
+    carregarAnimes();
+  </script>
+</body>
+</html>
